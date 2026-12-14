@@ -1,8 +1,8 @@
 'use strict';
 
 const labels = {
-  es: { title: 'Práctica de Trados Studio 2024', welcome: 'Elige qué practicar', user: 'Nombre de usuario', levels: 'Nivel de práctica', both: 'Ambos niveles', start: 'Empezar', history: 'Historial', date: 'Fecha', level: 'Nivel', score: 'Aciertos / respondidas', empty: 'Aún no hay sesiones guardadas.', correct: 'Correcto', wrong: 'Incorrecto', answer: 'Respuesta correcta', finish: 'Finalizar', next: 'Siguiente', results: 'Resultados', exhausted: 'Has agotado todas las preguntas disponibles.', review: 'Repasar errores', back: 'Volver al inicio', missing: 'Todavía no hay preguntas para esta selección.', localError: 'El navegador no ha podido guardar el historial.', allCorrect: 'Has acertado todas las preguntas del repaso.' },
-  en: { title: 'Trados Studio 2024 Practice', welcome: 'Choose what to practise', user: 'Username', levels: 'Practice level', both: 'Both levels', start: 'Start', history: 'History', date: 'Date', level: 'Level', score: 'Correct / answered', empty: 'No sessions saved yet.', correct: 'Correct', wrong: 'Incorrect', answer: 'Correct answer', finish: 'Finish', next: 'Next', results: 'Results', exhausted: 'You have reached the end of the question bank.', review: 'Retry incorrect answers', back: 'Back to start', missing: 'There are no questions for this selection yet.', localError: 'The browser could not save your history.', allCorrect: 'You answered every review question correctly.' }
+  es: { title: 'Práctica de Trados Studio 2024', welcome: 'Elige qué practicar', globalCount: 'Sesiones de práctica iniciadas en total', globalUnavailable: 'Total no disponible', modes: 'Modalidad de práctica', syllabus: 'Temario oficial de 2024', internet: 'Cuestionarios de Internet', exams: 'Exámenes oficiales', userHelp: 'Escribe el nombre de usuario que hayas utilizado otras veces. Si es la primera vez que accedes a la aplicación, invéntate uno. Este nombre de usuario se utilizará únicamente para almacenar tus estadísticas de aciertos y errores a lo largo del tiempo.', user: 'Nombre de usuario', levels: 'Nivel de práctica', both: 'Ambos niveles', start: 'Empezar', history: 'Historial', date: 'Fecha', level: 'Nivel', score: 'Aciertos / respondidas', empty: 'Aún no hay sesiones guardadas.', correct: 'Correcto', wrong: 'Incorrecto', answer: 'Respuesta correcta', finish: 'Finalizar', next: 'Siguiente', results: 'Resultados', exhausted: 'Has agotado todas las preguntas disponibles.', review: 'Repasar errores', back: 'Volver al inicio', missing: 'Todavía no hay preguntas para esta selección.', localError: 'El navegador no ha podido guardar el historial.', allCorrect: 'Has acertado todas las preguntas del repaso.' },
+  en: { title: 'Trados Studio 2024 Practice', welcome: 'Choose what to practise', globalCount: 'Total practice sessions started', globalUnavailable: 'Total unavailable', modes: 'Practice mode', syllabus: 'Official 2024 training material', internet: 'Online quizzes', exams: 'Official exams', userHelp: 'Enter the username you used before. If this is your first visit, make one up. Your username is used only to store your correct and incorrect answer statistics over time.', user: 'Username', levels: 'Practice level', both: 'Both levels', start: 'Start', history: 'History', date: 'Date', level: 'Level', score: 'Correct / answered', empty: 'No sessions saved yet.', correct: 'Correct', wrong: 'Incorrect', answer: 'Correct answer', finish: 'Finish', next: 'Next', results: 'Results', exhausted: 'You have reached the end of the question bank.', review: 'Retry incorrect answers', back: 'Back to start', missing: 'There are no questions for this selection yet.', localError: 'The browser could not save your history.', allCorrect: 'You answered every review question correctly.' }
 };
 
 const root = document.querySelector('#app');
@@ -10,6 +10,12 @@ const language = document.querySelector('#lang');
 let screen = 'home';
 let username = '';
 let level = '1';
+let mode = 'syllabus';
+const banks = {
+  syllabus: QUESTION_BANK,
+  internet: INTERNET_QUESTIONS,
+  exams: OFFICIAL_EXAM_QUESTIONS
+};
 let session;
 let notice = '';
 
@@ -53,18 +59,19 @@ function begin(questions, review = false) {
   screen = 'quiz';
   notice = '';
   showQuestion();
+  if (!review && PRACTICE_COUNTER_URL) void updatePracticeCount(crypto.randomUUID());
 }
 function showQuestion() {
   const question = session.questions[session.index];
   session.selected = null;
-  session.order = shuffled(question.en.options.map((_, index) => index));
+  session.order = shuffled((question[language.value] || question.en).options.map((_, index) => index));
   render();
 }
 function finish(exhausted) {
   screen = 'results';
   notice = exhausted && !session.review ? 'exhausted' : '';
   if (!session.review && session.answered) {
-    const entry = { date: new Date().toISOString(), level, right: session.right, answered: session.answered };
+    const entry = { date: new Date().toISOString(), mode, level: mode === 'syllabus' ? level : null, right: session.right, answered: session.answered };
     try {
       localStorage.setItem(keyFor(username), JSON.stringify([entry, ...historyFor(username)]));
     } catch { session.saveFailed = true; }
@@ -80,12 +87,12 @@ function renderHistory(container) {
   }
   const table = make('table');
   const headings = table.createTHead().insertRow();
-  for (const key of ['date', 'level', 'score']) headings.append(make('th', t(key)));
+  for (const key of ['date', 'modes', 'level', 'score']) headings.append(make('th', t(key)));
   const body = table.createTBody();
-  for (const { date, level: rowLevel, right, answered } of rows) {
+  for (const { date, mode: rowMode = 'syllabus', level: rowLevel, right, answered } of rows) {
     const row = body.insertRow();
     const day = new Intl.DateTimeFormat(language.value, { dateStyle: 'medium' }).format(new Date(date));
-    for (const value of [day, levelName(rowLevel), right + '/' + answered]) row.append(make('td', value));
+    for (const value of [day, t(rowMode), rowLevel ? levelName(rowLevel) : '—', right + '/' + answered]) row.append(make('td', value));
   }
   container.append(table);
 }
@@ -101,7 +108,28 @@ function renderHome() {
   input.required = true;
   input.maxLength = 60;
   input.value = username;
+  const help = make('p', t('userHelp'), 'field-help');
+  help.id = 'username-help';
+  input.setAttribute('aria-describedby', help.id);
+
+  const modes = make('fieldset');
+  modes.append(make('legend', t('modes')));
   const levels = make('fieldset');
+  levels.hidden = mode !== 'syllabus';
+  for (const value of Object.keys(banks)) {
+    const choice = make('label');
+    const radio = make('input');
+    radio.type = 'radio';
+    radio.name = 'mode';
+    radio.value = value;
+    radio.checked = value === mode;
+    radio.addEventListener('change', () => {
+      mode = value;
+      levels.hidden = mode !== 'syllabus';
+    });
+    choice.append(radio, t(value));
+    modes.append(choice);
+  }
   levels.append(make('legend', t('levels')));
   for (const value of ['1', '2', 'both']) {
     const choice = make('label');
@@ -116,7 +144,7 @@ function renderHome() {
   }
   const start = make('button', t('start'), 'primary');
   start.type = 'submit';
-  form.append(label, input, levels, start);
+  form.append(label, input, help, modes, levels, start);
   const history = make('section');
   input.addEventListener('input', () => {
     username = input.value;
@@ -131,7 +159,10 @@ function renderHome() {
       input.reportValidity();
       return;
     }
-    begin(QUESTION_BANK.filter(question => (level === 'both' || question.level === Number(level)) && question[language.value]));
+    const questions = banks[mode];
+    begin(mode === 'syllabus' && level !== 'both'
+      ? questions.filter(question => question.level === Number(level))
+      : questions);
   });
   root.append(form, history);
   renderHistory(history);
@@ -143,11 +174,14 @@ function renderQuiz() {
   const counter = make('strong', session.right + '/' + session.answered);
   counter.setAttribute('aria-label', t('score') + ' ' + counter.textContent);
   top.append(counter);
-  if (level === 'both') top.append(make('span', levelName(question.level)));
-  root.append(top, make('h1', prompt));
+  if (mode === 'syllabus' && level === 'both') top.append(make('span', levelName(question.level)));
+  const questionTitle = make('h1', prompt);
+  if (!question[language.value]) questionTitle.lang = 'en';
+  root.append(top, questionTitle);
   for (const index of session.order) {
     const option = make('button', options[index], 'option');
     option.type = 'button';
+    if (!question[language.value]) option.lang = 'en';
     if (session.selected !== null) {
       option.disabled = true;
       if (index === question.correct) option.classList.add('right');
@@ -197,6 +231,7 @@ function renderResults() {
 }
 function render() {
   document.documentElement.lang = language.value;
+  renderPracticeCount();
   document.title = t('title');
   document.querySelector('header strong').textContent = t('title');
   root.replaceChildren();
@@ -212,3 +247,4 @@ function render() {
 
 language.addEventListener('change', render);
 render();
+void updatePracticeCount();

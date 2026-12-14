@@ -2,7 +2,8 @@
 :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0B1C1B; color: #EFFBF7; }
 body { margin: 0; }
 header, main { width: min(100% - 2rem, 45rem); margin: auto; }
-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 1.4rem 0; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: 1.4rem 0; }
+.practice-counter { margin-inline-start: auto; font-size: .85rem; white-space: nowrap; }
 main { background: #122B29; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #38605b; border-radius: 1rem; margin-bottom: 2rem; }
 h1 { font-size: clamp(1.35rem, 4vw, 1.9rem); }
 button, select, input { font: inherit; border: 1px solid #60948b; border-radius: .6rem; padding: .65rem .9rem; min-height: 44px; }
@@ -23,3 +24,8 @@ fieldset { display: grid; gap: .2rem; border: 1px solid #60948b; border-radius: 
 input[type=radio] { min-height: auto; margin: .6rem; accent-color: #6EE7B7; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .55rem .25rem; text-align: left; border-bottom: 1px solid #38605b; }
+
+.field-help { margin: 0; font-size: .875rem; line-height: 1.5; }
+fieldset[hidden] { display: none; }
+fieldset { min-width: 0; }
+fieldset label { display: flex; align-items: baseline; }
